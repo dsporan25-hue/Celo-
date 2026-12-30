@@ -1,4 +1,4 @@
-name: Build PORAN CALC (APK & AAB)
+name: Build PORAN CALC (Release APK & AAB)
 
 on:
   push:
@@ -39,7 +39,19 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
-      - name: Prepare debug keystore for CI builds
+      - name: Read app metadata (version & package name)
+        id: app_meta
+        shell: bash
+        run: |
+          VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          APP_ID=$(grep -oE 'applicationId\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_name=${VERSION_NAME:-1.0.0}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE:-1}" >> "$GITHUB_OUTPUT"
+          echo "application_id=${APP_ID:-com.poranstudio.porancalc}" >> "$GITHUB_OUTPUT"
+          echo "Detected ${APP_ID:-com.poranstudio.porancalc} v${VERSION_NAME:-1.0.0} (code ${VERSION_CODE:-1})"
+
+      - name: Prepare debug keystore for CI unit tests
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -59,8 +71,8 @@ jobs:
             fi
           fi
 
-      - name: Run Unit Tests (including Robolectric SDK 36)
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+      - name: Clean & Run Unit Tests (including Robolectric SDK 36)
+        run: ./gradlew :app:clean :app:testDebugUnitTest --stacktrace
 
       - name: Upload Unit Test Report
         if: always()
@@ -70,11 +82,9 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
-
       - name: Check if Release Signing Secrets are configured
         id: check_secrets
+        shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -82,9 +92,10 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets detected."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets not set; building debug APK and debug AAB artifacts."
+            echo "::warning::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Building Debug fallback artifacts instead of signed Release APK/AAB."
           fi
 
       - name: Decode Upload Keystore (when secrets are present)
@@ -103,39 +114,99 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
-      - name: Build Debug AAB fallback (when secrets are absent)
-        if: steps.check_secrets.outputs.signed != 'true'
+      - name: Package & Verify Signed Release Artifacts
+        if: steps.check_secrets.outputs.signed == 'true'
+        shell: bash
         run: |
-          ./gradlew :app:bundleDebug --stacktrace
+          set -euo pipefail
+          VERSION_NAME="${{ steps.app_meta.outputs.version_name }}"
+          VERSION_CODE="${{ steps.app_meta.outputs.version_code }}"
+          APP_ID="${{ steps.app_meta.outputs.application_id }}"
+
+          OUT_DIR="build/release-artifacts"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+
+          SRC_APK="app/build/outputs/apk/release/app-release.apk"
+          SRC_AAB="app/build/outputs/bundle/release/app-release.aab"
+          DEST_APK="${OUT_DIR}/PORAN-CALC-v${VERSION_NAME}-release.apk"
+          DEST_AAB="${OUT_DIR}/PORAN-CALC-v${VERSION_NAME}-release.aab"
+
+          test -f "$SRC_APK"
+          test -f "$SRC_AAB"
+          cp "$SRC_APK" "$DEST_APK"
+          cp "$SRC_AAB" "$DEST_AAB"
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BUILD_TOOLS_DIR=$(ls -1d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$DEST_APK"
+
+          APK_BYTES=$(wc -c < "$DEST_APK")
+          AAB_BYTES=$(wc -c < "$DEST_AAB")
+          APK_MB=$(awk "BEGIN { printf \"%.2f\", ${APK_BYTES}/1048576 }")
+          AAB_MB=$(awk "BEGIN { printf \"%.2f\", ${AAB_BYTES}/1048576 }")
+          APK_SHA256=$(sha256sum "$DEST_APK" | awk '{print $1}')
+
+          {
+            echo "## PORAN CALC Release Build Verified"
+            echo ""
+            echo "- **Package Name:** \`${APP_ID}\`"
+            echo "- **Version:** \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- **APK File:** \`PORAN-CALC-v${VERSION_NAME}-release.apk\` (${APK_MB} MB)"
+            echo "- **APK Artifact:** \`PORAN-CALC-LATEST-RELEASE-APK\`"
+            echo "- **AAB File:** \`PORAN-CALC-v${VERSION_NAME}-release.aab\` (${AAB_MB} MB)"
+            echo "- **AAB Artifact:** \`PORAN-CALC-LATEST-RELEASE-AAB\`"
+            echo "- **Signature Check:** PASSED (\`apksigner verify\`)"
+            echo "- **APK SHA-256:** \`${APK_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build Debug APK & AAB fallback (when release secrets are absent)
+        if: steps.check_secrets.outputs.signed != 'true'
+        shell: bash
+        run: |
+          ./gradlew :app:assembleDebug :app:bundleDebug --stacktrace
+          {
+            echo "## Signed Release Skipped (Secrets Missing)"
+            echo ""
+            echo "Configure these repository secrets under **Settings → Secrets and variables → Actions** to build signed release artifacts:"
+            echo "- \`KEYSTORE_BASE64\`"
+            echo "- \`STORE_PASSWORD\`"
+            echo "- \`KEY_PASSWORD\`"
+            echo ""
+            echo "A debug APK and debug AAB were uploaded as temporary fallback artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove temporary keystores
         if: always()
         run: rm -f my-upload-key.jks debug.keystore
 
-      - name: Upload Debug APK
+      - name: Upload Release APK Artifact
+        if: steps.check_secrets.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PORAN-CALC-LATEST-RELEASE-APK
+          path: build/release-artifacts/PORAN-CALC-v*-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload Release AAB Artifact
+        if: steps.check_secrets.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PORAN-CALC-LATEST-RELEASE-AAB
+          path: build/release-artifacts/PORAN-CALC-v*-release.aab
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload Debug APK fallback
+        if: steps.check_secrets.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: poran-calc-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Upload Release APK
-        if: steps.check_secrets.outputs.signed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: poran-calc-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      - name: Upload Release AAB
-        if: steps.check_secrets.outputs.signed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: poran-calc-release-aab
-          path: app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
-
-      - name: Upload Debug AAB (unsigned preview)
+      - name: Upload Debug AAB fallback
         if: steps.check_secrets.outputs.signed != 'true'
         uses: actions/upload-artifact@v4
         with:
