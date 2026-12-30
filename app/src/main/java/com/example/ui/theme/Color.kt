@@ -1,0 +1,43 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Dark Navy Neon Palette — directly matched to the PORAN CALC reference UI
+val NavyBgDeep = Color(0xFF060B1E)
+val NavyBgBottom = Color(0xFF0A122E)
+val NavySurface = Color(0xFF0E1733)
+val NavyDisplayBg = Color(0xFF060B1B)
+val NavyDisplayBorder = Color(0xFF28427D)
+val NavyKey = Color(0xFF172242)
+val NavyKeyAlt = Color(0xFF1D294D)
+val NavyKeyBorder = Color(0xFF2E3F6E)
+val NavySwitcherTrack = Color(0xFF111A36)
+
+// Signature PORAN CALC Accents (matching Logo & Reference UI)
+val BrandGold = Color(0xFFFFC107)
+val BrandGoldLight = Color(0xFFFFD54F)
+val ElectricBlue = Color(0xFF0A84FF)
+val ElectricBlueDark = Color(0xFF0062D1)
+val NeonPurple = Color(0xFF7C3AED)
+val NeonPurpleLight = Color(0xFF9333EA)
+val ActionOrange = Color(0xFFFF8800)
+val ActionOrangeDark = Color(0xFFE66F00)
+val ActionRed = Color(0xFFEF1F3C)
+val ActionRedDark = Color(0xFFC8142E)
+val ActionGreen = Color(0xFF18C918)
+val ActionGreenDark = Color(0xFF109E10)
+val NeonCyan = Color(0xFF38BDF8)
+
+// Light Theme Palette (clean, high-contrast companion matching brand identity)
+val LightBgTop = Color(0xFFF1F5FD)
+val LightBgBottom = Color(0xFFE4ECFA)
+val LightSurface = Color(0xFFFFFFFF)
+val LightDisplayBg = Color(0xFFFFFFFF)
+val LightDisplayBorder = Color(0xFFCBD5E1)
+val LightKey = Color(0xFFFFFFFF)
+val LightKeyAlt = Color(0xFFE8EEF8)
+val LightKeyBorder = Color(0xFFCBD5F5)
+val LightSwitcherTrack = Color(0xFFDEE7F7)
+val LightTextPrimary = Color(0xFF0F172A)
+val LightTextSecondary = Color(0xFF475569)
+val LightBrandGold = Color(0xFFD97706)

@@ -1,0 +1,6 @@
+{
+  "name": "PORAN CALC",
+  "description": "Fast, 100% offline Standard & Scientific calculator with persistent history, BODMAS engine, and Dark/Light themes by Poran Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
