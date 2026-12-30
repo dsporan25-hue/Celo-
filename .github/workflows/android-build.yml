@@ -90,20 +90,36 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+          MISSING=""
+          [ -z "$KEYSTORE_BASE64" ] && MISSING="${MISSING} KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && MISSING="${MISSING} STORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && MISSING="${MISSING} KEY_PASSWORD"
+
+          if [ -z "$MISSING" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets detected."
+            echo "missing_secrets=" >> "$GITHUB_OUTPUT"
+            echo "All 3 release signing secrets are configured."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Building Debug fallback artifacts instead of signed Release APK/AAB."
+            echo "missing_secrets=${MISSING# }" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing GitHub secret(s):${MISSING}. Building Debug fallback artifacts instead of signed Release APK/AAB."
           fi
 
-      - name: Decode Upload Keystore (when secrets are present)
+      - name: Decode & Validate Upload Keystore (when secrets are present)
         if: steps.check_secrets.outputs.signed == 'true'
+        shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
+          set -euo pipefail
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
+          test -s my-upload-key.jks || { echo "::error::Decoded my-upload-key.jks is empty. Check KEYSTORE_BASE64."; exit 1; }
+          if ! keytool -list -keystore my-upload-key.jks -storepass:env STORE_PASSWORD -alias upload > /dev/null 2>&1; then
+            echo "::error::Could not open keystore or find alias 'upload'. Verify KEYSTORE_BASE64, STORE_PASSWORD, and that the key alias is exactly 'upload'."
+            exit 1
+          fi
+          echo "Upload keystore validated (alias 'upload' found)."
 
       - name: Build Signed Release APK & AAB
         if: steps.check_secrets.outputs.signed == 'true'
@@ -140,6 +156,11 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           BUILD_TOOLS_DIR=$(ls -1d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$DEST_APK"
+          BADGING=$("$BUILD_TOOLS_DIR/aapt" dump badging "$DEST_APK" | head -n 1)
+          echo "APK Badging: $BADGING"
+          echo "$BADGING" | grep -q "name='${APP_ID}'" || { echo "::error::Unexpected package name in APK!"; exit 1; }
+          echo "$BADGING" | grep -q "versionCode='${VERSION_CODE}'" || { echo "::error::Unexpected versionCode in APK!"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${VERSION_NAME}'" || { echo "::error::Unexpected versionName in APK!"; exit 1; }
 
           APK_BYTES=$(wc -c < "$DEST_APK")
           AAB_BYTES=$(wc -c < "$DEST_AAB")
@@ -148,7 +169,7 @@ jobs:
           APK_SHA256=$(sha256sum "$DEST_APK" | awk '{print $1}')
 
           {
-            echo "## PORAN CALC Release Build Verified"
+            echo "## PORAN CALC Signed Release Build Verified (APKPure Ready)"
             echo ""
             echo "- **Package Name:** \`${APP_ID}\`"
             echo "- **Version:** \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
@@ -157,6 +178,7 @@ jobs:
             echo "- **AAB File:** \`PORAN-CALC-v${VERSION_NAME}-release.aab\` (${AAB_MB} MB)"
             echo "- **AAB Artifact:** \`PORAN-CALC-LATEST-RELEASE-AAB\`"
             echo "- **Signature Check:** PASSED (\`apksigner verify\`)"
+            echo "- **Installable Metadata Check:** PASSED (\`aapt dump badging\`)"
             echo "- **APK SHA-256:** \`${APK_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -166,9 +188,11 @@ jobs:
         run: |
           ./gradlew :app:assembleDebug :app:bundleDebug --stacktrace
           {
-            echo "## Signed Release Skipped (Secrets Missing)"
+            echo "## Signed Release Skipped — Missing GitHub Secret(s)"
             echo ""
-            echo "Configure these repository secrets under **Settings → Secrets and variables → Actions** to build signed release artifacts:"
+            echo "Missing secret(s): \`${{ steps.check_secrets.outputs.missing_secrets }}\`"
+            echo ""
+            echo "Add all 3 secrets under **Settings → Secrets and variables → Actions** (key alias must be \`upload\`):"
             echo "- \`KEYSTORE_BASE64\`"
             echo "- \`STORE_PASSWORD\`"
             echo "- \`KEY_PASSWORD\`"
