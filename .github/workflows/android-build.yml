@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,6 +46,7 @@ jobs:
         id: app_meta
         shell: bash
         run: |
+          set -euo pipefail
           VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_CODE=$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
           APP_ID=$(grep -oE 'applicationId\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
@@ -51,14 +55,14 @@ jobs:
           echo "application_id=${APP_ID:-com.poranstudio.porancalc}" >> "$GITHUB_OUTPUT"
           echo "Detected ${APP_ID:-com.poranstudio.porancalc} v${VERSION_NAME:-1.0.0} (code ${VERSION_CODE:-1})"
 
-      - name: Prepare debug keystore for CI unit tests
+      - name: Prepare debug keystore for CI unit tests only
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
-              echo "Decoding debug.keystore from debug.keystore.base64..."
+              echo "Decoding debug.keystore from debug.keystore.base64 (unit tests only)..."
               tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore
             else
-              echo "Generating standard Android debug.keystore for CI..."
+              echo "Generating temporary Android debug.keystore for unit tests only..."
               keytool -genkeypair -v \
                 -keystore debug.keystore \
                 -storepass android \
@@ -82,7 +86,7 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 
-      - name: Check if Release Signing Secrets are configured
+      - name: Verify Release Signing Secrets Are Configured (Stop Safely If Missing)
         id: check_secrets
         shell: bash
         env:
@@ -90,29 +94,41 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           MISSING=""
           [ -z "$KEYSTORE_BASE64" ] && MISSING="${MISSING} KEYSTORE_BASE64"
           [ -z "$STORE_PASSWORD" ] && MISSING="${MISSING} STORE_PASSWORD"
           [ -z "$KEY_PASSWORD" ] && MISSING="${MISSING} KEY_PASSWORD"
 
-          if [ -z "$MISSING" ]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "missing_secrets=" >> "$GITHUB_OUTPUT"
-            echo "All 3 release signing secrets are configured."
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "missing_secrets=${MISSING# }" >> "$GITHUB_OUTPUT"
-            echo "::warning::Missing GitHub secret(s):${MISSING}. Building Debug fallback artifacts instead of signed Release APK/AAB."
+          if [ -n "$MISSING" ]; then
+            {
+              echo "## Release Build Stopped — Missing Signing Secret(s)"
+              echo ""
+              echo "Missing secret(s): \`${MISSING# }\`"
+              echo ""
+              echo "Debug APK/AAB fallback is disabled so no debug-signed build can be mistaken for a release."
+              echo ""
+              echo "### How to fix"
+              echo "1. Run **Actions → Generate Release Keystore (Secure)** (or encode your own \`upload\`-alias \`.jks\` keystore), **or**"
+              echo "2. Add all 3 secrets under **Settings → Secrets and variables → Actions**:"
+              echo "   - \`KEYSTORE_BASE64\`"
+              echo "   - \`STORE_PASSWORD\`"
+              echo "   - \`KEY_PASSWORD\`"
+              echo "3. Re-run **Build PORAN CALC (Release APK & AAB)**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing required release signing secret(s):${MISSING}. Stopping safely (no debug APK uploaded as release)."
+            exit 1
           fi
+          echo "All 3 release signing secrets are configured."
 
-      - name: Decode & Validate Upload Keystore (when secrets are present)
-        if: steps.check_secrets.outputs.signed == 'true'
+      - name: Decode & Validate Upload Keystore (alias 'upload')
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
           set -euo pipefail
+          umask 077
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
           test -s my-upload-key.jks || { echo "::error::Decoded my-upload-key.jks is empty. Check KEYSTORE_BASE64."; exit 1; }
           if ! keytool -list -keystore my-upload-key.jks -storepass:env STORE_PASSWORD -alias upload > /dev/null 2>&1; then
@@ -122,7 +138,6 @@ jobs:
           echo "Upload keystore validated (alias 'upload' found)."
 
       - name: Build Signed Release APK & AAB
-        if: steps.check_secrets.outputs.signed == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -130,8 +145,7 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
-      - name: Package & Verify Signed Release Artifacts
-        if: steps.check_secrets.outputs.signed == 'true'
+      - name: Package & Quality-Check Release APK & AAB
         shell: bash
         run: |
           set -euo pipefail
@@ -148,64 +162,72 @@ jobs:
           DEST_APK="${OUT_DIR}/PORAN-CALC-v${VERSION_NAME}-release.apk"
           DEST_AAB="${OUT_DIR}/PORAN-CALC-v${VERSION_NAME}-release.aab"
 
-          test -f "$SRC_APK"
-          test -f "$SRC_AAB"
+          test -f "$SRC_APK" || { echo "::error::Release APK not found at $SRC_APK"; exit 1; }
+          test -f "$SRC_AAB" || { echo "::error::Release AAB not found at $SRC_AAB"; exit 1; }
           cp "$SRC_APK" "$DEST_APK"
           cp "$SRC_AAB" "$DEST_AAB"
 
           SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           BUILD_TOOLS_DIR=$(ls -1d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$DEST_APK"
-          BADGING=$("$BUILD_TOOLS_DIR/aapt" dump badging "$DEST_APK" | head -n 1)
-          echo "APK Badging: $BADGING"
-          echo "$BADGING" | grep -q "name='${APP_ID}'" || { echo "::error::Unexpected package name in APK!"; exit 1; }
-          echo "$BADGING" | grep -q "versionCode='${VERSION_CODE}'" || { echo "::error::Unexpected versionCode in APK!"; exit 1; }
-          echo "$BADGING" | grep -q "versionName='${VERSION_NAME}'" || { echo "::error::Unexpected versionName in APK!"; exit 1; }
 
+          # 1. Verify signature and ensure it is NOT accidentally debug-signed
+          SIGN_OUT=$("$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$DEST_APK")
+          echo "$SIGN_OUT"
+          if echo "$SIGN_OUT" | grep -qi "CN=Android Debug"; then
+            echo "::error::APK appears to be signed with the Android Debug certificate! Aborting."
+            exit 1
+          fi
+
+          # 2. Verify package name, versionCode, versionName, app label, and minSdk/targetSdk
+          BADGING=$("$BUILD_TOOLS_DIR/aapt" dump badging "$DEST_APK")
+          PKG_LINE=$(echo "$BADGING" | head -n 1)
+          echo "APK Package: $PKG_LINE"
+          echo "$PKG_LINE" | grep -q "name='${APP_ID}'" || { echo "::error::Unexpected package name in APK!"; exit 1; }
+          echo "$PKG_LINE" | grep -q "versionCode='${VERSION_CODE}'" || { echo "::error::Unexpected versionCode in APK!"; exit 1; }
+          echo "$PKG_LINE" | grep -q "versionName='${VERSION_NAME}'" || { echo "::error::Unexpected versionName in APK!"; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'PORAN CALC'" || { echo "::error::Unexpected app label in APK!"; exit 1; }
+
+          # 3. Verify offline guarantee (no INTERNET permission)
+          PERMS=$("$BUILD_TOOLS_DIR/aapt" dump permissions "$DEST_APK")
+          echo "$PERMS"
+          if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+            echo "::error::Unexpected android.permission.INTERNET found in release APK!"
+            exit 1
+          fi
+
+          # 4. Verify AAB integrity with jarsigner
+          jarsigner -verify "$DEST_AAB" > /dev/null
+
+          # 5. Compute sizes and SHA-256 checksums (public metadata only)
           APK_BYTES=$(wc -c < "$DEST_APK")
           AAB_BYTES=$(wc -c < "$DEST_AAB")
           APK_MB=$(awk "BEGIN { printf \"%.2f\", ${APK_BYTES}/1048576 }")
           AAB_MB=$(awk "BEGIN { printf \"%.2f\", ${AAB_BYTES}/1048576 }")
           APK_SHA256=$(sha256sum "$DEST_APK" | awk '{print $1}')
+          AAB_SHA256=$(sha256sum "$DEST_AAB" | awk '{print $1}')
 
           {
-            echo "## PORAN CALC Signed Release Build Verified (APKPure Ready)"
+            echo "## PORAN CALC Release Build Verified (APKPure Ready)"
             echo ""
-            echo "- **Package Name:** \`${APP_ID}\`"
-            echo "- **Version:** \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
-            echo "- **APK File:** \`PORAN-CALC-v${VERSION_NAME}-release.apk\` (${APK_MB} MB)"
-            echo "- **APK Artifact:** \`PORAN-CALC-LATEST-RELEASE-APK\`"
-            echo "- **AAB File:** \`PORAN-CALC-v${VERSION_NAME}-release.aab\` (${AAB_MB} MB)"
-            echo "- **AAB Artifact:** \`PORAN-CALC-LATEST-RELEASE-AAB\`"
-            echo "- **Signature Check:** PASSED (\`apksigner verify\`)"
-            echo "- **Installable Metadata Check:** PASSED (\`aapt dump badging\`)"
-            echo "- **APK SHA-256:** \`${APK_SHA256}\`"
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| App Name | PORAN CALC |"
+            echo "| Developer | Poran Studio |"
+            echo "| Package Name | \`${APP_ID}\` |"
+            echo "| Version | \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`) |"
+            echo "| APK File | \`PORAN-CALC-v${VERSION_NAME}-release.apk\` (${APK_MB} MB) |"
+            echo "| APK Artifact | \`PORAN-CALC-LATEST-RELEASE-APK\` |"
+            echo "| AAB File | \`PORAN-CALC-v${VERSION_NAME}-release.aab\` (${AAB_MB} MB) |"
+            echo "| AAB Artifact | \`PORAN-CALC-LATEST-RELEASE-AAB\` |"
+            echo "| APK Signature | PASSED (\`apksigner verify\`, non-debug cert) |"
+            echo "| AAB Signature | PASSED (\`jarsigner -verify\`) |"
+            echo "| Offline Check | PASSED (no \`INTERNET\` permission) |"
+            echo "| Privacy Policy | https://dsporan25-hue.github.io/Celo-/privacy-policy.html |"
+            echo "| APK SHA-256 | \`${APK_SHA256}\` |"
+            echo "| AAB SHA-256 | \`${AAB_SHA256}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Build Debug APK & AAB fallback (when release secrets are absent)
-        if: steps.check_secrets.outputs.signed != 'true'
-        shell: bash
-        run: |
-          ./gradlew :app:assembleDebug :app:bundleDebug --stacktrace
-          {
-            echo "## Signed Release Skipped — Missing GitHub Secret(s)"
-            echo ""
-            echo "Missing secret(s): \`${{ steps.check_secrets.outputs.missing_secrets }}\`"
-            echo ""
-            echo "Add all 3 secrets under **Settings → Secrets and variables → Actions** (key alias must be \`upload\`):"
-            echo "- \`KEYSTORE_BASE64\`"
-            echo "- \`STORE_PASSWORD\`"
-            echo "- \`KEY_PASSWORD\`"
-            echo ""
-            echo "A debug APK and debug AAB were uploaded as temporary fallback artifacts."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Remove temporary keystores
-        if: always()
-        run: rm -f my-upload-key.jks debug.keystore
 
       - name: Upload Release APK Artifact
-        if: steps.check_secrets.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: PORAN-CALC-LATEST-RELEASE-APK
@@ -214,7 +236,6 @@ jobs:
           retention-days: 90
 
       - name: Upload Release AAB Artifact
-        if: steps.check_secrets.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: PORAN-CALC-LATEST-RELEASE-AAB
@@ -222,18 +243,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload Debug APK fallback
-        if: steps.check_secrets.outputs.signed != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: poran-calc-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      - name: Upload Debug AAB fallback
-        if: steps.check_secrets.outputs.signed != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: poran-calc-debug-aab
-          path: app/build/outputs/bundle/debug/*.aab
-          if-no-files-found: warn
+      - name: Remove temporary keystores
+        if: always()
+        run: rm -f my-upload-key.jks debug.keystore
