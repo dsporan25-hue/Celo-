@@ -85,21 +85,68 @@ object CalculatorEngine {
      * Replaces visual Unicode symbols with parser-friendly tokens and trims trailing operators.
      */
     fun normalizeExpression(expr: String): String {
-        return expr
-            .replace(",", "")
-            .replace(" ", "")
-            .replace("×", "*")
-            .replace("÷", "/")
-            .replace("−", "-")
-            .replace("–", "-")
-            .replace("°", "")
-            .replace("sin⁻¹(", "asin(")
-            .replace("cos⁻¹(", "acos(")
-            .replace("tan⁻¹(", "atan(")
-            .replace("²", "^2")
-            .replace("³", "^3")
-            .replace("∛(", "cbrt(")
-            .replace("√(", "sqrt(")
+        if (expr.isEmpty()) return ""
+        val sb = StringBuilder(expr.length + 8)
+        var i = 0
+        val len = expr.length
+        while (i < len) {
+            when (val ch = expr[i]) {
+                ',', ' ', '°' -> Unit
+                '×' -> sb.append('*')
+                '÷' -> sb.append('/')
+                '−', '–' -> sb.append('-')
+                '²' -> sb.append("^2")
+                '³' -> sb.append("^3")
+                '√' -> {
+                    if (i + 1 < len && expr[i + 1] == '(') {
+                        sb.append("sqrt(")
+                        i++
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+
+                '∛' -> {
+                    if (i + 1 < len && expr[i + 1] == '(') {
+                        sb.append("cbrt(")
+                        i++
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+
+                's' -> {
+                    if (expr.startsWith("sin⁻¹(", i)) {
+                        sb.append("asin(")
+                        i += 5
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+
+                'c' -> {
+                    if (expr.startsWith("cos⁻¹(", i)) {
+                        sb.append("acos(")
+                        i += 5
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+
+                't' -> {
+                    if (expr.startsWith("tan⁻¹(", i)) {
+                        sb.append("atan(")
+                        i += 5
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+
+                else -> sb.append(ch)
+            }
+            i++
+        }
+        return sb.toString()
     }
 
     fun autoCloseParentheses(expr: String): String {

@@ -21,6 +21,9 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      - name: Verify Java version
+        run: java -version
+
       - name: Accept Android SDK licenses
         run: |
           SDK_MANAGER="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
@@ -58,6 +61,14 @@ jobs:
 
       - name: Run Unit Tests (including Robolectric SDK 36)
         run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Upload Unit Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poran-calc-unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
 
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --stacktrace

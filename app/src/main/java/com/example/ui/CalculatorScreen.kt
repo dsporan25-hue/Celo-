@@ -4,12 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -88,7 +81,6 @@ fun CalculatorScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val historyEntries by viewModel.historyEntries.collectAsStateWithLifecycle()
     val colors = PoranTheme.colors
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -96,11 +88,49 @@ fun CalculatorScreen(
     val scope = rememberCoroutineScope()
     val copiedMsg = stringResource(R.string.action_copied)
 
+    // Pre-cache stable action lambdas so rapid typing only recomposes DisplayCard, never all 40+ buttons
+    val onDigit = remember(viewModel) { { d: String -> viewModel.onDigit(d) } }
+    val onDecimal = remember(viewModel) { { viewModel.onDecimal() } }
+    val onOperator = remember(viewModel) { { op: String -> viewModel.onOperator(op) } }
+    val onParenthesis = remember(viewModel) { { p: String -> viewModel.onParenthesis(p) } }
+    val onPercent = remember(viewModel) { { viewModel.onPostfix("%") } }
+    val onToggleSign = remember(viewModel) { { viewModel.onToggleSign() } }
+    val onDelete = remember(viewModel) { { viewModel.onDelete() } }
+    val onClearAll = remember(viewModel) { { viewModel.onClearAll() } }
+    val onEquals = remember(viewModel) { { viewModel.onEquals() } }
+    val onFunction = remember(viewModel) { { f: String -> viewModel.onFunction(f) } }
+    val onConstant = remember(viewModel) { { c: String -> viewModel.onConstant(c) } }
+    val onPostfix = remember(viewModel) { { s: String -> viewModel.onPostfix(s) } }
+    val onReciprocal = remember(viewModel) { { viewModel.onReciprocal() } }
+    val onSmartParenthesis = remember(viewModel) { { viewModel.onSmartParenthesis() } }
+    val onSetAngleMode = remember(viewModel) { { m: AngleMode -> viewModel.setAngleMode(m) } }
+    val onOpenHistory = remember(viewModel) { { viewModel.openHistory(true) } }
+    val onOpenSettings = remember(viewModel) { { viewModel.openSettings(true) } }
+    val onCopyResult = remember(viewModel) { { viewModel.requestCopyResult() } }
+    val onToggleTheme = remember(viewModel) { { viewModel.toggleTheme() } }
+    val onToggleSciNotation = remember(viewModel) { { viewModel.toggleScientificNotation() } }
+    val onSetCalcMode = remember(viewModel) { { m: CalcMode -> viewModel.setCalcMode(m) } }
+
+    // Single cached background brush (eliminates heavy per-frame radial shader allocations)
+    val bgBrush = remember(colors.bgTop, colors.bgBottom, colors.isDark, colors.blueOp, colors.purpleAccent) {
+        if (colors.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    colors.bgTop,
+                    colors.bgBottom,
+                    Color(0xFF0E1436),
+                )
+            )
+        } else {
+            Brush.verticalGradient(listOf(colors.bgTop, colors.bgBottom))
+        }
+    }
+
     BackHandler(enabled = drawerState.isOpen) {
         scope.launch { drawerState.close() }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.copyEvent.collect { value ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("PORAN CALC", value))
@@ -115,19 +145,19 @@ fun CalculatorScreen(
                 currentMode = uiState.calcMode,
                 isDarkTheme = uiState.isDarkTheme,
                 onSelectMode = { mode ->
-                    viewModel.setCalcMode(mode)
+                    onSetCalcMode(mode)
                     scope.launch { drawerState.close() }
                 },
                 onOpenHistory = {
                     scope.launch { drawerState.close() }
-                    viewModel.openHistory(true)
+                    onOpenHistory()
                 },
                 onOpenSettings = {
                     scope.launch { drawerState.close() }
-                    viewModel.openSettings(true)
+                    onOpenSettings()
                 },
                 onToggleTheme = {
-                    viewModel.toggleTheme()
+                    onToggleTheme()
                     scope.launch { drawerState.close() }
                 },
             )
@@ -146,31 +176,7 @@ fun CalculatorScreen(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(listOf(colors.bgTop, colors.bgBottom))
-                    )
-                    .drawBehind {
-                        if (colors.isDark) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(colors.blueOp.copy(alpha = 0.14f), Color.Transparent),
-                                    center = center.copy(x = 0f, y = size.height * 0.25f),
-                                    radius = size.minDimension * 0.85f,
-                                ),
-                                center = center.copy(x = 0f, y = size.height * 0.25f),
-                                radius = size.minDimension * 0.85f,
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(colors.purpleAccent.copy(alpha = 0.14f), Color.Transparent),
-                                    center = center.copy(x = size.width, y = size.height * 0.72f),
-                                    radius = size.minDimension * 0.9f,
-                                ),
-                                center = center.copy(x = size.width, y = size.height * 0.72f),
-                                radius = size.minDimension * 0.9f,
-                            )
-                        }
-                    }
+                    .background(bgBrush)
                     .padding(innerPadding)
                     .statusBarsPadding()
                     .navigationBarsPadding(),
@@ -186,25 +192,23 @@ fun CalculatorScreen(
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Top Bar matching Image 2
                     TopBrandBar(
                         isDarkTheme = uiState.isDarkTheme,
                         onMenuClick = { scope.launch { drawerState.open() } },
-                        onThemeToggle = viewModel::toggleTheme,
-                        onSettingsClick = { viewModel.openSettings(true) },
+                        onThemeToggle = onToggleTheme,
+                        onSettingsClick = onOpenSettings,
                     )
 
                     if (isWideScreen) {
-                        // Adaptive tablet/foldable dual layout — mirrors the side-by-side reference image!
                         DisplayCard(
                             uiState = uiState,
                             onToggleAngleMode = {
-                                viewModel.setAngleMode(
+                                onSetAngleMode(
                                     if (uiState.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
                                 )
                             },
-                            onToggleSciNotation = viewModel::toggleScientificNotation,
-                            onCopyResult = viewModel::requestCopyResult,
+                            onToggleSciNotation = onToggleSciNotation,
+                            onCopyResult = onCopyResult,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(132.dp),
@@ -212,9 +216,9 @@ fun CalculatorScreen(
 
                         StandardActionBar(
                             hapticsEnabled = uiState.hapticsEnabled,
-                            onHistoryClick = { viewModel.openHistory(true) },
-                            onCopyClick = viewModel::requestCopyResult,
-                            onClearAllClick = viewModel::onClearAll,
+                            onHistoryClick = onOpenHistory,
+                            onCopyClick = onCopyResult,
+                            onClearAllClick = onClearAll,
                             rowHeight = 48.dp,
                         )
 
@@ -225,117 +229,140 @@ fun CalculatorScreen(
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             ScientificFunctionsGrid(
-                                viewModel = viewModel,
                                 angleMode = uiState.angleMode,
                                 hapticsEnabled = uiState.hapticsEnabled,
+                                onFunction = onFunction,
+                                onConstant = onConstant,
+                                onPostfix = onPostfix,
+                                onOperator = onOperator,
+                                onReciprocal = onReciprocal,
+                                onAngleMode = onSetAngleMode,
+                                onSmartParenthesis = onSmartParenthesis,
+                                onDelete = onDelete,
+                                onClearAll = onClearAll,
                                 buttonHeight = 52.dp,
                                 gap = 8.dp,
                                 showParenAndDelRow = true,
                                 modifier = Modifier.weight(1f),
                             )
                             StandardKeypad(
-                                viewModel = viewModel,
                                 hapticsEnabled = uiState.hapticsEnabled,
                                 showActionRow = false,
+                                onDigit = onDigit,
+                                onDecimal = onDecimal,
+                                onOperator = onOperator,
+                                onParenthesis = onParenthesis,
+                                onPercent = onPercent,
+                                onToggleSign = onToggleSign,
+                                onDelete = onDelete,
+                                onClearAll = onClearAll,
+                                onEquals = onEquals,
+                                onHistoryClick = onOpenHistory,
+                                onCopyClick = onCopyResult,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     } else {
-                        // Phone Portrait layout — exact match to Image 2!
                         ModeSwitcher(
                             currentMode = uiState.calcMode,
-                            onSelectMode = viewModel::setCalcMode,
+                            onSelectMode = onSetCalcMode,
                         )
 
-                        AnimatedContent(
-                            targetState = uiState.calcMode,
-                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                            label = "calc_mode_transition",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        ) { mode ->
-                            when (mode) {
-                                CalcMode.STANDARD -> {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        DisplayCard(
-                                            uiState = uiState,
-                                            onToggleAngleMode = {
-                                                viewModel.setAngleMode(
-                                                    if (uiState.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-                                                )
-                                            },
-                                            onToggleSciNotation = viewModel::toggleScientificNotation,
-                                            onCopyResult = viewModel::requestCopyResult,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .weight(0.30f),
+                        // Keep DisplayCard outside mode switch so switching Standard/Scientific is instant
+                        if (uiState.calcMode == CalcMode.STANDARD) {
+                            DisplayCard(
+                                uiState = uiState,
+                                onToggleAngleMode = {
+                                    onSetAngleMode(
+                                        if (uiState.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+                                    )
+                                },
+                                onToggleSciNotation = onToggleSciNotation,
+                                onCopyResult = onCopyResult,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(0.28f),
+                            )
+                            StandardKeypad(
+                                hapticsEnabled = uiState.hapticsEnabled,
+                                showActionRow = true,
+                                onDigit = onDigit,
+                                onDecimal = onDecimal,
+                                onOperator = onOperator,
+                                onParenthesis = onParenthesis,
+                                onPercent = onPercent,
+                                onToggleSign = onToggleSign,
+                                onDelete = onDelete,
+                                onClearAll = onClearAll,
+                                onEquals = onEquals,
+                                onHistoryClick = onOpenHistory,
+                                onCopyClick = onCopyResult,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(0.72f),
+                            )
+                        } else {
+                            val scrollModifier = if (isCompactHeight) {
+                                Modifier.verticalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .then(scrollModifier),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                DisplayCard(
+                                    uiState = uiState,
+                                    onToggleAngleMode = {
+                                        onSetAngleMode(
+                                            if (uiState.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
                                         )
-                                        StandardKeypad(
-                                            viewModel = viewModel,
-                                            hapticsEnabled = uiState.hapticsEnabled,
-                                            showActionRow = true,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .weight(0.70f),
-                                        )
-                                    }
-                                }
+                                    },
+                                    onToggleSciNotation = onToggleSciNotation,
+                                    onCopyResult = onCopyResult,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(if (isCompactHeight) 112.dp else 130.dp),
+                                )
 
-                                CalcMode.SCIENTIFIC -> {
-                                    val scrollModifier = if (isCompactHeight) {
-                                        Modifier.verticalScroll(rememberScrollState())
-                                    } else {
-                                        Modifier
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .then(scrollModifier),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        DisplayCard(
-                                            uiState = uiState,
-                                            onToggleAngleMode = {
-                                                viewModel.setAngleMode(
-                                                    if (uiState.angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-                                                )
-                                            },
-                                            onToggleSciNotation = viewModel::toggleScientificNotation,
-                                            onCopyResult = viewModel::requestCopyResult,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(if (isCompactHeight) 112.dp else 130.dp),
-                                        )
+                                StandardActionBar(
+                                    hapticsEnabled = uiState.hapticsEnabled,
+                                    onHistoryClick = onOpenHistory,
+                                    onCopyClick = onCopyResult,
+                                    onClearAllClick = onClearAll,
+                                    rowHeight = 48.dp,
+                                )
 
-                                        StandardActionBar(
-                                            hapticsEnabled = uiState.hapticsEnabled,
-                                            onHistoryClick = { viewModel.openHistory(true) },
-                                            onCopyClick = viewModel::requestCopyResult,
-                                            onClearAllClick = viewModel::onClearAll,
-                                            rowHeight = 48.dp,
-                                        )
+                                ScientificFunctionsGrid(
+                                    angleMode = uiState.angleMode,
+                                    hapticsEnabled = uiState.hapticsEnabled,
+                                    onFunction = onFunction,
+                                    onConstant = onConstant,
+                                    onPostfix = onPostfix,
+                                    onOperator = onOperator,
+                                    onReciprocal = onReciprocal,
+                                    onAngleMode = onSetAngleMode,
+                                    onSmartParenthesis = onSmartParenthesis,
+                                    onDelete = onDelete,
+                                    onClearAll = onClearAll,
+                                    buttonHeight = 48.dp,
+                                    gap = 6.dp,
+                                    showParenAndDelRow = true,
+                                )
 
-                                        ScientificFunctionsGrid(
-                                            viewModel = viewModel,
-                                            angleMode = uiState.angleMode,
-                                            hapticsEnabled = uiState.hapticsEnabled,
-                                            buttonHeight = 48.dp,
-                                            gap = 6.dp,
-                                            showParenAndDelRow = true,
-                                        )
-
-                                        CompactNumpadForScientific(
-                                            viewModel = viewModel,
-                                            hapticsEnabled = uiState.hapticsEnabled,
-                                            buttonHeight = 48.dp,
-                                            gap = 6.dp,
-                                        )
-                                    }
-                                }
+                                CompactNumpadForScientific(
+                                    hapticsEnabled = uiState.hapticsEnabled,
+                                    onDigit = onDigit,
+                                    onDecimal = onDecimal,
+                                    onOperator = onOperator,
+                                    onToggleSign = onToggleSign,
+                                    onEquals = onEquals,
+                                    buttonHeight = 48.dp,
+                                    gap = 6.dp,
+                                )
                             }
                         }
                     }
@@ -344,7 +371,9 @@ fun CalculatorScreen(
         }
     }
 
+    // Collect history entries ONLY when History or Settings sheet is open (zero recomposition during typing)
     if (uiState.showHistorySheet) {
+        val historyEntries by viewModel.historyEntries.collectAsStateWithLifecycle()
         HistorySheet(
             entries = historyEntries,
             onReuseExpression = viewModel::reuseHistoryExpression,
@@ -356,11 +385,12 @@ fun CalculatorScreen(
     }
 
     if (uiState.showSettingsSheet) {
+        val historyEntries by viewModel.historyEntries.collectAsStateWithLifecycle()
         SettingsSheet(
             uiState = uiState,
             historyCount = historyEntries.size,
             onSetDarkTheme = viewModel::setDarkTheme,
-            onSetAngleMode = viewModel::setAngleMode,
+            onSetAngleMode = onSetAngleMode,
             onSetSciNotation = viewModel::setScientificNotation,
             onSetHaptics = viewModel::setHapticsEnabled,
             onClearHistory = viewModel::clearAllHistory,
@@ -456,22 +486,15 @@ private fun ModeSwitcher(
     onSelectMode: (CalcMode) -> Unit,
 ) {
     val colors = PoranTheme.colors
-
-    val stdBg by animateColorAsState(
-        targetValue = if (currentMode == CalcMode.STANDARD) colors.blueOp else Color.Transparent,
-        animationSpec = tween(220),
-        label = "std_tab_bg",
-    )
-    val sciBg by animateColorAsState(
-        targetValue = if (currentMode == CalcMode.SCIENTIFIC) colors.purpleAccentEnd else Color.Transparent,
-        animationSpec = tween(220),
-        label = "sci_tab_bg",
-    )
+    val stdBg = if (currentMode == CalcMode.STANDARD) colors.blueOp else Color.Transparent
+    val sciBg = if (currentMode == CalcMode.SCIENTIFIC) colors.purpleAccentEnd else Color.Transparent
+    val shape = remember { RoundedCornerShape(18.dp) }
+    val border = remember(colors.switcherBorder) { BorderStroke(1.dp, colors.switcherBorder) }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = colors.switcherTrack,
-        border = BorderStroke(1.dp, colors.switcherBorder),
+        border = border,
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
@@ -517,12 +540,13 @@ private fun ModeTabButton(
 ) {
     val colors = PoranTheme.colors
     val contentColor = if (active) Color.White else colors.keySubText
+    val shape = remember { RoundedCornerShape(15.dp) }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(15.dp))
+            .clip(shape)
             .background(activeBg)
             .clickable(onClick = onClick)
             .testTag(testTag),

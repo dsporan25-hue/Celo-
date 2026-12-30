@@ -89,4 +89,13 @@ class CalculatorEngineTest {
         evalErr("sin⁻¹(2)", CalcError.MATH_DOMAIN)
         evalErr("200!", CalcError.OVERFLOW)
     }
+
+    @Test
+    fun rapidRepeatedCalculations() {
+        repeat(200) { i ->
+            assertEquals("1,050", evalOk("(125 × 8) + 50"))
+            assertEquals("0.5", evalOk("sin(30°)", AngleMode.DEG))
+            assertEquals((i + 1).toString(), evalOk("$i + 1"))
+        }
+    }
 }

@@ -12,6 +12,7 @@ import com.example.engine.AngleMode
 import com.example.engine.CalcError
 import com.example.engine.CalculatorEngine
 import com.example.engine.EvalResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -462,12 +463,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
             if (state.expression.isEmpty()) return@update state
 
-            val tokenPrefixes = listOf(
-                "sin⁻¹(", "cos⁻¹(", "tan⁻¹(",
-                "sin(", "cos(", "tan(",
-                "log(", "ln(", "abs(", "∛(", "√(",
-            )
-            val matchedPrefix = tokenPrefixes.firstOrNull { state.expression.endsWith(it) }
+            val matchedPrefix = TOKEN_PREFIXES.firstOrNull { state.expression.endsWith(it) }
             val next = if (matchedPrefix != null) {
                 state.expression.dropLast(matchedPrefix.length)
             } else {
@@ -494,7 +490,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                         justEvaluated = true,
                     )
                 }
-                viewModelScope.launch {
+                viewModelScope.launch(Dispatchers.IO) {
                     repository.saveCalculation(
                         expression = displayExpr,
                         result = result.formatted,
@@ -547,46 +543,86 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun deleteHistoryEntry(id: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.deleteEntry(id)
         }
     }
 
     fun clearAllHistory() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.clearAll()
         }
     }
 
     private fun recomputePreview(state: CalculatorUiState): CalculatorUiState {
-        if (state.expression.isEmpty()) {
+        val expr = state.expression
+        if (expr.isEmpty()) {
             return state.copy(displayResult = "0", livePreview = "", error = null)
         }
+        // Fast path: plain unsigned integer/decimal input bypasses recursive parser
+        if (!state.scientificNotation && isPlainNumber(expr) && expr.length <= 15) {
+            return state.copy(
+                displayResult = formatPlainNumberFast(expr),
+                livePreview = "",
+                error = null,
+            )
+        }
         val eval = CalculatorEngine.evaluate(
-            state.expression,
+            expr,
             state.angleMode,
             state.scientificNotation,
         )
         return when (eval) {
             is EvalResult.Success -> state.copy(
                 displayResult = eval.formatted,
-                livePreview = if (hasOperatorOrFunction(state.expression)) eval.formatted else "",
+                livePreview = if (hasOperatorOrFunction(expr)) eval.formatted else "",
                 error = null,
             )
 
             is EvalResult.Error -> state.copy(
                 livePreview = "",
-                error = null, // Do not flash errors while typing an incomplete expression
+                error = null,
             )
         }
     }
 
+    private fun isPlainNumber(expr: String): Boolean {
+        var dotSeen = false
+        for (i in expr.indices) {
+            val ch = expr[i]
+            if (ch in '0'..'9') continue
+            if (ch == '.' && !dotSeen) {
+                dotSeen = true
+                continue
+            }
+            return false
+        }
+        return true
+    }
+
+    private fun formatPlainNumberFast(expr: String): String {
+        val dotIndex = expr.indexOf('.')
+        val intPart = if (dotIndex >= 0) expr.substring(0, dotIndex) else expr
+        if (intPart.length <= 3) return expr
+        val sb = StringBuilder(expr.length + 4)
+        val intLen = intPart.length
+        for (i in 0 until intLen) {
+            if (i > 0 && (intLen - i) % 3 == 0) sb.append(',')
+            sb.append(intPart[i])
+        }
+        if (dotIndex >= 0) sb.append(expr, dotIndex, expr.length)
+        return sb.toString()
+    }
+
     private fun hasOperatorOrFunction(expr: String): Boolean {
-        return expr.any {
-            it in operators || it == '(' || it == ')' || it == '√' || it == '∛' ||
+        for (i in expr.indices) {
+            val it = expr[i]
+            if (it in operators || it == '(' || it == ')' || it == '√' || it == '∛' ||
                 it == '²' || it == '³' || it == '!' || it == '%' || it == 'π' ||
                 it == 'e' || it.isLetter()
+            ) return true
         }
+        return false
     }
 
     private fun formatDisplayExpression(expr: String): String {
@@ -595,12 +631,21 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun formatDisplayExpressionForMode(expr: String, mode: AngleMode): String {
         return if (mode == AngleMode.DEG) {
-            expr.replace(Regex("(sin⁻¹|cos⁻¹|tan⁻¹|sin|cos|tan)\\(([0-9.]+)\\)")) { match ->
+            DEG_TRIG_REGEX.replace(expr) { match ->
                 "${match.groupValues[1]}(${match.groupValues[2]}°)"
             }
         } else {
             expr
         }
+    }
+
+    companion object {
+        private val DEG_TRIG_REGEX = Regex("(sin⁻¹|cos⁻¹|tan⁻¹|sin|cos|tan)\\(([0-9.]+)\\)")
+        private val TOKEN_PREFIXES = arrayOf(
+            "sin⁻¹(", "cos⁻¹(", "tan⁻¹(",
+            "sin(", "cos(", "tan(",
+            "log(", "ln(", "abs(", "∛(", "√(",
+        )
     }
 
     private fun splitTrailingOperand(expr: String): Pair<String, String> {

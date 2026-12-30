@@ -226,8 +226,9 @@ private fun HistoryItemCard(
     onDelete: () -> Unit,
 ) {
     val colors = PoranTheme.colors
+    val dateFormatter = remember { SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()) }
     val timeLabel = remember(entry.timestamp) {
-        SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(entry.timestamp))
+        dateFormatter.format(Date(entry.timestamp))
     }
 
     Surface(

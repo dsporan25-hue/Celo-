@@ -1,12 +1,9 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,12 +19,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,7 +49,7 @@ enum class CalcKeyStyle {
     OPERATOR_ORANGE,
     CLEAR_RED,
     ACCENT_PURPLE,
-    EQUAL_GREEN,
+    EQUAL_BLUE_CYAN,
 }
 
 @Composable
@@ -77,64 +72,67 @@ fun CalcKeyButton(
     val colors = PoranTheme.colors
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
-        label = "calc_key_scale",
-    )
+    val backgroundBrush = remember(style, colors, isActiveToggle) {
+        when (style) {
+            CalcKeyStyle.NUMBER -> Brush.verticalGradient(
+                listOf(colors.keyAltBg, colors.keyBg)
+            )
 
-    val shape = RoundedCornerShape(cornerRadius)
+            CalcKeyStyle.SCIENTIFIC -> if (isActiveToggle) {
+                Brush.verticalGradient(
+                    listOf(
+                        colors.purpleAccent.copy(alpha = 0.36f),
+                        colors.purpleAccentEnd.copy(alpha = 0.25f),
+                    )
+                )
+            } else {
+                Brush.verticalGradient(listOf(colors.keyAltBg.copy(alpha = 0.95f), colors.keyBg))
+            }
 
-    val backgroundBrush: Brush = when (style) {
-        CalcKeyStyle.NUMBER -> Brush.verticalGradient(
-            listOf(colors.keyAltBg, colors.keyBg)
-        )
+            CalcKeyStyle.ACTION_SUBTLE -> Brush.verticalGradient(
+                listOf(colors.keyAltBg.copy(alpha = 0.85f), colors.keyBg.copy(alpha = 0.95f))
+            )
 
-        CalcKeyStyle.SCIENTIFIC -> if (isActiveToggle) {
-            Brush.verticalGradient(listOf(colors.purpleAccent.copy(alpha = 0.36f), colors.purpleAccentEnd.copy(alpha = 0.25f)))
-        } else {
-            Brush.verticalGradient(listOf(colors.keyAltBg.copy(alpha = 0.95f), colors.keyBg))
+            CalcKeyStyle.OPERATOR_BLUE -> Brush.verticalGradient(
+                listOf(colors.blueOp, colors.blueOpEnd)
+            )
+
+            CalcKeyStyle.OPERATOR_ORANGE -> Brush.verticalGradient(
+                listOf(colors.orangeOp, colors.orangeOpEnd)
+            )
+
+            CalcKeyStyle.CLEAR_RED -> Brush.verticalGradient(
+                listOf(colors.redClear, colors.redClearEnd)
+            )
+
+            CalcKeyStyle.ACCENT_PURPLE -> Brush.verticalGradient(
+                listOf(colors.purpleAccent, colors.purpleAccentEnd)
+            )
+
+            CalcKeyStyle.EQUAL_BLUE_CYAN -> Brush.linearGradient(
+                listOf(colors.equalBlueStart, colors.equalCyanEnd)
+            )
         }
-
-        CalcKeyStyle.ACTION_SUBTLE -> Brush.verticalGradient(
-            listOf(colors.keyAltBg.copy(alpha = 0.85f), colors.keyBg.copy(alpha = 0.95f))
-        )
-
-        CalcKeyStyle.OPERATOR_BLUE -> Brush.verticalGradient(
-            listOf(colors.blueOp, colors.blueOpEnd)
-        )
-
-        CalcKeyStyle.OPERATOR_ORANGE -> Brush.verticalGradient(
-            listOf(colors.orangeOp, colors.orangeOpEnd)
-        )
-
-        CalcKeyStyle.CLEAR_RED -> Brush.verticalGradient(
-            listOf(colors.redClear, colors.redClearEnd)
-        )
-
-        CalcKeyStyle.ACCENT_PURPLE -> Brush.verticalGradient(
-            listOf(colors.purpleAccent, colors.purpleAccentEnd)
-        )
-
-        CalcKeyStyle.EQUAL_GREEN -> Brush.verticalGradient(
-            listOf(colors.greenEqual, colors.greenEqualEnd)
-        )
     }
 
-    val borderStroke: BorderStroke? = when (style) {
-        CalcKeyStyle.NUMBER, CalcKeyStyle.ACTION_SUBTLE -> BorderStroke(1.dp, colors.keyBorder)
-        CalcKeyStyle.SCIENTIFIC -> BorderStroke(
-            width = if (isActiveToggle) 1.5.dp else 1.dp,
-            color = if (isActiveToggle) colors.purpleAccent else colors.keyBorder,
-        )
+    val borderStroke = remember(style, colors, isActiveToggle) {
+        when (style) {
+            CalcKeyStyle.NUMBER, CalcKeyStyle.ACTION_SUBTLE -> BorderStroke(1.dp, colors.keyBorder)
+            CalcKeyStyle.SCIENTIFIC -> BorderStroke(
+                width = if (isActiveToggle) 1.5.dp else 1.dp,
+                color = if (isActiveToggle) colors.purpleAccent else colors.keyBorder,
+            )
 
-        CalcKeyStyle.OPERATOR_BLUE -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-        CalcKeyStyle.OPERATOR_ORANGE -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-        CalcKeyStyle.CLEAR_RED -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-        CalcKeyStyle.ACCENT_PURPLE -> BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
-        CalcKeyStyle.EQUAL_GREEN -> BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+            CalcKeyStyle.OPERATOR_BLUE,
+            CalcKeyStyle.OPERATOR_ORANGE,
+            CalcKeyStyle.CLEAR_RED,
+            -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+
+            CalcKeyStyle.ACCENT_PURPLE -> BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+            CalcKeyStyle.EQUAL_BLUE_CYAN -> BorderStroke(1.25.dp, colors.equalBorder)
+        }
     }
 
     val textColor = when (style) {
@@ -145,30 +143,24 @@ fun CalcKeyButton(
         CalcKeyStyle.OPERATOR_ORANGE,
         CalcKeyStyle.CLEAR_RED,
         CalcKeyStyle.ACCENT_PURPLE,
-        CalcKeyStyle.EQUAL_GREEN,
+        CalcKeyStyle.EQUAL_BLUE_CYAN,
         -> Color.White
     }
 
-    val rippleColor = when (style) {
-        CalcKeyStyle.NUMBER, CalcKeyStyle.SCIENTIFIC, CalcKeyStyle.ACTION_SUBTLE ->
-            if (colors.isDark) Color.White else colors.blueOp
-        else -> Color.White
-    }
-
-    val shadowElev = when {
-        !colors.isDark && style == CalcKeyStyle.NUMBER -> 2.dp
-        style == CalcKeyStyle.EQUAL_GREEN || style == CalcKeyStyle.ACCENT_PURPLE -> 6.dp
-        style == CalcKeyStyle.OPERATOR_BLUE || style == CalcKeyStyle.OPERATOR_ORANGE || style == CalcKeyStyle.CLEAR_RED -> 4.dp
-        else -> 0.dp
+    val rippleIndication = remember(style, colors.isDark, colors.blueOp) {
+        val rippleColor = when (style) {
+            CalcKeyStyle.NUMBER, CalcKeyStyle.SCIENTIFIC, CalcKeyStyle.ACTION_SUBTLE ->
+                if (colors.isDark) Color.White else colors.blueOp
+            else -> Color.White
+        }
+        ripple(bounded = true, color = rippleColor)
     }
 
     Surface(
         shape = shape,
         border = borderStroke,
         color = Color.Transparent,
-        shadowElevation = shadowElev,
         modifier = modifier
-            .scale(scale)
             .clip(shape)
             .semantics {
                 if (contentDescriptionText != null) {
@@ -184,12 +176,12 @@ fun CalcKeyButton(
                 .background(backgroundBrush)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(bounded = true, color = rippleColor),
+                    indication = rippleIndication,
                     onClick = {
+                        onClick()
                         if (hapticsEnabled) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        onClick()
                     },
                 )
                 .padding(horizontal = 4.dp),
@@ -244,21 +236,24 @@ fun CompactPillKey(
     val colors = PoranTheme.colors
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
-        label = "pill_scale",
-    )
+    val shape = remember { RoundedCornerShape(14.dp) }
+    val borderStroke = remember(colors.keyBorder) {
+        BorderStroke(1.dp, colors.keyBorder.copy(alpha = 0.8f))
+    }
+    val bgColor = remember(colors.keyAltBg, colors.isDark) {
+        colors.keyAltBg.copy(alpha = if (colors.isDark) 0.72f else 0.92f)
+    }
+    val rippleIndication = remember(textColor) {
+        ripple(bounded = true, color = textColor)
+    }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = colors.keyAltBg.copy(alpha = if (colors.isDark) 0.72f else 0.92f),
-        border = BorderStroke(1.dp, colors.keyBorder.copy(alpha = 0.8f)),
+        shape = shape,
+        color = bgColor,
+        border = borderStroke,
         modifier = modifier
             .height(48.dp)
-            .scale(scale)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .testTag(testTag),
     ) {
         Box(
@@ -267,12 +262,12 @@ fun CompactPillKey(
                 .fillMaxSize()
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(bounded = true, color = textColor),
+                    indication = rippleIndication,
                     onClick = {
+                        onClick()
                         if (hapticsEnabled) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        onClick()
                     },
                 ),
         ) {
@@ -283,6 +278,7 @@ fun CompactPillKey(
                 fontSize = fontSize,
                 color = textColor,
                 maxLines = 1,
+                softWrap = false,
             )
         }
     }

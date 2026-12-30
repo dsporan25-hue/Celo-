@@ -1,13 +1,10 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +23,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,11 +54,30 @@ fun DisplayCard(
     val colors = PoranTheme.colors
     val exprScroll = rememberScrollState()
     val resultScroll = rememberScrollState()
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = remember { RoundedCornerShape(22.dp) }
 
-    val shownExpression = when {
-        uiState.lastCompletedExpression.isNotEmpty() -> uiState.lastCompletedExpression
-        uiState.expression.isNotEmpty() -> uiState.expression
-        else -> ""
+    val borderStroke = remember(colors.displayBorder, colors.purpleAccent, colors.isDark) {
+        BorderStroke(
+            width = 1.25.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    colors.displayBorder,
+                    colors.displayBorder.copy(alpha = 0.55f),
+                    if (colors.isDark) colors.purpleAccent.copy(alpha = 0.45f) else colors.displayBorder,
+                )
+            ),
+        )
+    }
+
+    val rippleIndication = remember(colors.cyanHighlight) {
+        ripple(bounded = true, color = colors.cyanHighlight)
+    }
+
+    val shownExpression = if (uiState.lastCompletedExpression.isNotEmpty()) {
+        uiState.lastCompletedExpression
+    } else {
+        uiState.expression
     }
 
     val errorMessage = when (uiState.error) {
@@ -87,27 +104,17 @@ fun DisplayCard(
     }
 
     LaunchedEffect(shownExpression) {
-        exprScroll.scrollTo(exprScroll.maxValue)
+        if (exprScroll.maxValue > 0) exprScroll.scrollTo(exprScroll.maxValue)
     }
 
     LaunchedEffect(resultText) {
-        resultScroll.scrollTo(resultScroll.maxValue)
+        if (resultScroll.maxValue > 0) resultScroll.scrollTo(resultScroll.maxValue)
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         color = colors.displayBg,
-        border = BorderStroke(
-            width = 1.25.dp,
-            brush = Brush.linearGradient(
-                listOf(
-                    colors.displayBorder,
-                    colors.displayBorder.copy(alpha = 0.55f),
-                    if (colors.isDark) colors.purpleAccent.copy(alpha = 0.45f) else colors.displayBorder,
-                )
-            ),
-        ),
-        shadowElevation = if (colors.isDark) 8.dp else 3.dp,
+        border = borderStroke,
         modifier = modifier
             .fillMaxWidth()
             .testTag("calculator_display_card"),
@@ -115,18 +122,10 @@ fun DisplayCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            colors.displayBg,
-                            colors.displayBg.copy(alpha = 0.96f),
-                        )
-                    )
-                )
+                .background(colors.displayBg)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top subtle status pills (DEG/RAD + SCI)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
@@ -149,7 +148,6 @@ fun DisplayCard(
                 )
             }
 
-            // Expression row (scrollable horizontally)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -173,40 +171,32 @@ fun DisplayCard(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Main bold result row (tap to copy!)
+            // Instant zero-delay result update (no crossfade lag!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(
                         onClick = onCopyResult,
-                        indication = ripple(bounded = true, color = colors.cyanHighlight),
-                        interactionSource = androidx.compose.runtime.remember {
-                            androidx.compose.foundation.interaction.MutableInteractionSource()
-                        },
+                        indication = rippleIndication,
+                        interactionSource = interactionSource,
                     )
                     .horizontalScroll(resultScroll),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                AnimatedContent(
-                    targetState = resultText,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "result_anim",
-                ) { target ->
-                    Text(
-                        text = target,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = resultFontSize,
-                        color = if (errorMessage != null) colors.errorText else colors.resultText,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Visible,
-                        textAlign = TextAlign.End,
-                        letterSpacing = (-0.5).sp,
-                        modifier = Modifier.testTag("display_result"),
-                    )
-                }
+                Text(
+                    text = resultText,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = resultFontSize,
+                    color = if (errorMessage != null) colors.errorText else colors.resultText,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    textAlign = TextAlign.End,
+                    letterSpacing = (-0.5).sp,
+                    modifier = Modifier.testTag("display_result"),
+                )
             }
         }
     }
@@ -221,15 +211,17 @@ private fun MiniStatusPill(
     testTag: String,
 ) {
     val colors = PoranTheme.colors
+    val pillBg = remember(active, accent, colors.isDark, colors.keyAltBg) {
+        if (active) accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+        else colors.keyAltBg.copy(alpha = 0.5f)
+    }
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (active) accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                else colors.keyAltBg.copy(alpha = 0.5f)
-            )
+            .background(pillBg)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .testTag(testTag),
