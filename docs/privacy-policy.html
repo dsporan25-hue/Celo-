@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Official Privacy Policy for PORAN CALC (com.poranstudio.porancalc) developed by Poran Studio. 100% offline Android calculator with no internet permission, no ads, and no personal data collection." />
+  <meta name="theme-color" content="#060B1E" />
+  <title>Privacy Policy — PORAN CALC</title>
+  <style>
+    :root {
+      --bg-deep: #060B1E;
+      --bg-bottom: #0A122E;
+      --surface: #0E1733;
+      --surface-alt: #131E40;
+      --border: #28427D;
+      --border-soft: #1E2E58;
+      --text-primary: #F1F5FF;
+      --text-secondary: #A9B8DA;
+      --text-muted: #7C8EB5;
+      --gold: #FFC107;
+      --blue: #0A84FF;
+      --cyan: #38BDF8;
+      --purple: #9333EA;
+      --green: #22C55E;
+      --green-bg: rgba(34, 197, 94, 0.12);
+      --green-border: rgba(34, 197, 94, 0.35);
+      --blue-bg: rgba(10, 132, 255, 0.12);
+      --blue-border: rgba(56, 189, 248, 0.35);
+      --amber-bg: rgba(255, 193, 7, 0.10);
+      --amber-border: rgba(255, 193, 7, 0.35);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-deep: #F1F5FD;
+        --bg-bottom: #E4ECFA;
+        --surface: #FFFFFF;
+        --surface-alt: #F4F7FE;
+        --border: #CBD5F5;
+        --border-soft: #DDE5F7;
+        --text-primary: #0F172A;
+        --text-secondary: #334155;
+        --text-muted: #64748B;
+        --gold: #B45309;
+        --blue: #0062D1;
+        --cyan: #0284C7;
+        --purple: #7C3AED;
+        --green: #15803D;
+        --green-bg: rgba(22, 163, 74, 0.10);
+        --green-border: rgba(22, 163, 74, 0.32);
+        --blue-bg: rgba(10, 132, 255, 0.08);
+        --blue-border: rgba(0, 98, 209, 0.28);
+        --amber-bg: rgba(217, 119, 6, 0.09);
+        --amber-border: rgba(217, 119, 6, 0.32);
+        --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(10, 132, 255, 0.18), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(147, 51, 234, 0.18), transparent 42%),
+        linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-bottom) 100%);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 28px 16px 56px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .brand-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #006EFF 0%, #00D8FF 52%, #7C3AED 100%);
+      box-shadow: 0 8px 20px rgba(0, 110, 255, 0.35);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: clamp(1.45rem, 3.8vw, 2rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-title .accent-gold {
+      color: var(--gold);
+    }
+
+    .brand-subtitle {
+      margin: 3px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .hero h2 {
+      margin: 8px 0 10px;
+      font-size: clamp(1.2rem, 3vw, 1.55rem);
+      font-weight: 700;
+    }
+
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--text-secondary);
+      font-size: 0.98rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1px solid var(--green-border);
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .pill-blue {
+      border-color: var(--blue-border);
+      background: var(--blue-bg);
+      color: var(--cyan);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .meta-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+    }
+
+    .toc-title {
+      margin: 0 0 8px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .toc-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc-links a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .toc-links a:hover,
+    .toc-links a:focus-visible {
+      text-decoration: underline;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 22px 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+    }
+
+    section.card h3 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-primary);
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: var(--blue-bg);
+      border: 1px solid var(--blue-border);
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    section.card p {
+      margin: 0 0 12px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    section.card p:last-child,
+    section.card ul:last-child {
+      margin-bottom: 0;
+    }
+
+    section.card ul {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    section.card li {
+      margin-bottom: 7px;
+    }
+
+    section.card li:last-child {
+      margin-bottom: 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.85em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 12px 0;
+      border-radius: 12px;
+      border: 1px solid var(--border-soft);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 500px;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td {
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .callout {
+      margin-top: 12px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    .callout strong {
+      color: var(--text-primary);
+    }
+
+    .contact-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .contact-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .contact-item a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .contact-item a:hover,
+    .contact-item a:focus-visible {
+      text-decoration: underline;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 28px;
+      padding: 16px 8px 0;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 18px 12px 44px;
+      }
+
+      .hero,
+      section.card {
+        padding: 18px 16px;
+        border-radius: 16px;
+      }
+
+      .brand-badge {
+        width: 46px;
+        height: 46px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="brand-row">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="2" width="16" height="20" rx="3"></rect>
+            <line x1="8" y1="6" x2="16" y2="6"></line>
+            <circle cx="9" cy="11" r="0.8" fill="#FFFFFF"></circle>
+            <circle cx="15" cy="11" r="0.8" fill="#FFFFFF"></circle>
+            <circle cx="9" cy="15" r="0.8" fill="#FFFFFF"></circle>
+            <circle cx="15" cy="15" r="0.8" fill="#FFFFFF"></circle>
+            <line x1="8" y1="18.5" x2="16" y2="18.5"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">PORAN <span class="accent-gold">CALC</span></h1>
+          <p class="brand-subtitle">Official Privacy Policy · Developed by Poran Studio</p>
+        </div>
+      </div>
+
+      <h2>Privacy Policy</h2>
+      <p>
+        <strong>PORAN CALC</strong> is an offline Standard &amp; Scientific calculator app built by
+        <strong>Poran Studio</strong>. This Privacy Policy accurately describes how the app handles
+        information based on its actual Android source code, permissions, and storage behavior.
+      </p>
+
+      <div class="badge-row">
+        <span class="pill">✓ 100% Offline App</span>
+        <span class="pill">✓ No Internet Permission</span>
+        <span class="pill">✓ No Ads or Tracking SDKs</span>
+        <span class="pill pill-blue">Local Device Storage Only</span>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">App Name</span>
+          <span class="meta-value">PORAN CALC</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Developer</span>
+          <span class="meta-value">Poran Studio</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Package Name</span>
+          <span class="meta-value"><code>com.poranstudio.porancalc</code></span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Version</span>
+          <span class="meta-value">1.0.0 (Version Code 1)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Effective Date</span>
+          <span class="meta-value">December 30, 2026</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Platform</span>
+          <span class="meta-value">Android (API 24+)</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-title">Quick Navigation</p>
+      <ul class="toc-links">
+        <li><a href="#data-collection">1. Data Collection</a></li>
+        <li><a href="#local-storage">2. Local Data Storage</a></li>
+        <li><a href="#permissions">3. Permissions</a></li>
+        <li><a href="#clipboard-haptics">4. Clipboard &amp; Haptics</a></li>
+        <li><a href="#backups">5. Android Backups</a></li>
+        <li><a href="#third-party">6. Third-Party Services</a></li>
+        <li><a href="#data-control">7. Data Control &amp; Deletion</a></li>
+        <li><a href="#children">8. Children's Privacy</a></li>
+        <li><a href="#changes">9. Policy Changes</a></li>
+        <li><a href="#contact">10. Contact</a></li>
+      </ul>
+    </nav>
+
+    <section class="card" id="data-collection">
+      <h3><span class="sec-num">1</span> Data We Collect &amp; Share</h3>
+      <p>
+        <strong>Poran Studio does not collect, transmit, sell, rent, or share any personal data.</strong>
+      </p>
+      <ul>
+        <li>No account creation, sign-in, email address, phone number, or user profile is required or collected.</li>
+        <li>No device identifiers, advertising IDs, IP addresses, or location data are collected by the app.</li>
+        <li>The app does <strong>not</strong> include the Android <code>INTERNET</code> permission, so it cannot send your calculations or settings to any remote server.</li>
+        <li>No analytics, telemetry, crash-reporting, or advertising SDKs are active in PORAN CALC v1.0.0.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="local-storage">
+      <h3><span class="sec-num">2</span> Data Stored Locally on Your Device</h3>
+      <p>
+        To provide calculation history and remember your settings between sessions, PORAN CALC stores
+        non-personal app data <strong>locally inside its private Android app storage</strong>:
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Storage Type</th>
+              <th>Internal Name</th>
+              <th>What Is Stored</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Room SQLite Database</td>
+              <td><code>poran_calc_offline.db</code><br />(table: <code>calculation_history</code>)</td>
+              <td>
+                Entry ID, mathematical <code>expression</code>, computed <code>result</code>,
+                angle mode (<code>DEG</code> or <code>RAD</code>), and local <code>timestamp</code>.
+              </td>
+              <td>Displays your calculation history so you can review, reuse, or delete past calculations.</td>
+            </tr>
+            <tr>
+              <td>Android SharedPreferences</td>
+              <td><code>poran_calc_prefs</code><br />(<code>MODE_PRIVATE</code>)</td>
+              <td>
+                Theme preference (Dark/Light), default angle mode (<code>DEG</code>/<code>RAD</code>),
+                scientific notation toggle, keypress vibration toggle, and last calculator mode
+                (<code>STANDARD</code>/<code>SCIENTIFIC</code>).
+              </td>
+              <td>Remembers your preferred appearance and calculator settings on your device.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        All app fonts (<code>outfit.ttf</code> and <code>plus_jakarta_sans.ttf</code>) are bundled directly inside
+        the APK/AAB; the app does not download fonts over the internet at runtime.
+      </p>
+    </section>
+
+    <section class="card" id="permissions">
+      <h3><span class="sec-num">3</span> App Permissions</h3>
+      <p>
+        Based on the app's <code>AndroidManifest.xml</code> and merged release manifest for version <strong>1.0.0</strong>:
+      </p>
+      <ul>
+        <li><strong>Internet / Network:</strong> <em>Not requested.</em></li>
+        <li><strong>Dangerous / Runtime Permissions:</strong> <em>None requested</em> (no Camera, Microphone, Location, Contacts, Storage/Photos, Notifications, Phone, or Bluetooth permissions).</li>
+        <li><strong>Vibration Permission:</strong> <em>Not declared</em> (see Section 4 regarding system haptic feedback).</li>
+        <li>
+          <strong>Internal System Permission:</strong> The merged release manifest contains only the standard AndroidX signature-level permission
+          <code>com.poranstudio.porancalc.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</code>, which is generated automatically by AndroidX libraries for internal component protection and does not grant access to any personal data.
+        </li>
+      </ul>
+    </section>
+
+    <section class="card" id="clipboard-haptics">
+      <h3><span class="sec-num">4</span> Clipboard &amp; Haptic Feedback</h3>
+      <ul>
+        <li>
+          <strong>Clipboard (Write-Only on User Action):</strong> When you tap the <strong>Copy</strong> button,
+          PORAN CALC copies the displayed result as plain text to the Android system clipboard using
+          <code>ClipboardManager</code> with the label <code>PORAN CALC</code>. The app <strong>never reads</strong>
+          existing content from your clipboard.
+        </li>
+        <li>
+          <strong>Haptic Feedback:</strong> When <em>Keypress Vibration</em> is enabled in Settings, the app triggers
+          light system touch feedback via Android/Compose's standard haptic feedback API (<code>LocalHapticFeedback</code>).
+          You can disable this anytime inside <strong>Settings → Keypress Vibration</strong>.
+        </li>
+      </ul>
+    </section>
+
+    <section class="card" id="backups">
+      <h3><span class="sec-num">5</span> Android System Backup &amp; Device Transfer</h3>
+      <div class="callout">
+        <strong>Important Accuracy Notice:</strong> In version <strong>1.0.0</strong>,
+        <code>android:allowBackup="true"</code> is enabled in the app manifest with default Android backup rules
+        (<code>backup_rules.xml</code> and <code>data_extraction_rules.xml</code> do not currently define custom
+        exclusions).
+      </div>
+      <p style="margin-top: 12px;">
+        Because of this standard Android configuration, <strong>if backup is enabled on your Android device</strong>,
+        the Android operating system itself may back up your local PORAN CALC data (saved calculation history and
+        preferences) to your personal Google account backup or transfer it directly to a new device during setup.
+      </p>
+      <ul>
+        <li>These backups are managed exclusively by your Android OS and Google backup settings—not by PORAN CALC.</li>
+        <li><strong>Poran Studio has no access to, visibility into, or control over</strong> any OS-level backup files.</li>
+        <li>You can control or disable Android backups at any time in your device's system settings.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="third-party">
+      <h3><span class="sec-num">6</span> Third-Party Services, Ads &amp; SDKs</h3>
+      <p>
+        PORAN CALC v1.0.0 does <strong>not</strong> use any third-party advertising networks, analytics tools,
+        crash-reporting services, social login providers, or cloud databases.
+      </p>
+      <ul>
+        <li>No Firebase services are enabled or configured (no <code>google-services.json</code> file is bundled, and Firebase dependencies are commented out and excluded from the build).</li>
+        <li>No networking or image-loading libraries (such as Retrofit, OkHttp, or Coil) are included in the compiled app.</li>
+        <li>Only standard Android/Jetpack libraries are packaged in the app (Jetpack Compose, Material 3, AndroidX Core/Lifecycle, Room SQLite, and Kotlin Coroutines).</li>
+      </ul>
+    </section>
+
+    <section class="card" id="data-control">
+      <h3><span class="sec-num">7</span> Your Control &amp; Data Deletion</h3>
+      <p>
+        You have full control over all data stored locally by PORAN CALC:
+      </p>
+      <ul>
+        <li><strong>Delete one history item:</strong> Open <strong>History</strong> and tap the delete (trash) icon next to any calculation.</li>
+        <li><strong>Clear all history:</strong> Use <strong>History → Clear All</strong> or <strong>Settings → Clear Calculation History</strong> and confirm. This permanently deletes all rows from <code>poran_calc_offline.db</code>.</li>
+        <li><strong>Reset preferences &amp; remove all local data:</strong> Open Android <strong>Settings → Apps → PORAN CALC → Storage → Clear data</strong>, or uninstall the app from your device.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="children">
+      <h3><span class="sec-num">8</span> Children's Privacy</h3>
+      <p>
+        PORAN CALC is a general-purpose calculator suitable for all ages. Because the app does not collect, store
+        remotely, or share any personal information, it does not knowingly collect personal data from children under
+        13 or any other age group.
+      </p>
+    </section>
+
+    <section class="card" id="changes">
+      <h3><span class="sec-num">9</span> Changes to This Privacy Policy</h3>
+      <p>
+        If future versions of PORAN CALC introduce new features, permissions, backup rule changes, or online
+        services, Poran Studio will update this Privacy Policy accordingly and revise the <em>Effective Date</em>
+        at the top of this page.
+      </p>
+    </section>
+
+    <section class="card" id="contact">
+      <h3><span class="sec-num">10</span> Contact Information</h3>
+      <p>
+        If you have any questions or concerns about this Privacy Policy or PORAN CALC, please contact the developer:
+      </p>
+      <div class="contact-box">
+        <div class="contact-item">
+          <span class="meta-label">Developer</span>
+          <span class="meta-value">Poran Studio</span>
+        </div>
+        <div class="contact-item">
+          <span class="meta-label">Email</span>
+          <a href="mailto:dsporan25@gmail.com">dsporan25@gmail.com</a>
+        </div>
+        <div class="contact-item">
+          <span class="meta-label">Source Repository</span>
+          <a href="https://github.com/dsporan25-hue/Celo-" target="_blank" rel="noopener noreferrer">github.com/dsporan25-hue/Celo-</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        © 2026 Poran Studio · PORAN CALC (<code>com.poranstudio.porancalc</code>) v1.0.0<br />
+        This page uses no cookies, no analytics, and no external tracking scripts.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
