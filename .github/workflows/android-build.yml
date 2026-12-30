@@ -15,11 +15,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21 (required by Robolectric SDK 36 & Android build toolchain)
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_MANAGER="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null || true
+          else
+            echo "sdkmanager not found at $SDK_MANAGER; skipping license pre-accept."
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -27,7 +36,27 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
-      - name: Run Unit Tests
+      - name: Prepare debug keystore for CI builds
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              echo "Decoding debug.keystore from debug.keystore.base64..."
+              tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore
+            else
+              echo "Generating standard Android debug.keystore for CI..."
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Run Unit Tests (including Robolectric SDK 36)
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
@@ -44,7 +73,7 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets not set; building debug APK and unsigned release checks."
+            echo "Release signing secrets not set; building debug APK and debug AAB artifacts."
           fi
 
       - name: Decode Upload Keystore (when secrets are present)
@@ -52,7 +81,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
 
       - name: Build Signed Release APK & AAB
         if: steps.check_secrets.outputs.signed == 'true'
@@ -68,9 +97,9 @@ jobs:
         run: |
           ./gradlew :app:bundleDebug --stacktrace
 
-      - name: Remove decoded keystore
+      - name: Remove temporary keystores
         if: always()
-        run: rm -f my-upload-key.jks
+        run: rm -f my-upload-key.jks debug.keystore
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4

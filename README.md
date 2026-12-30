@@ -29,6 +29,8 @@ A fast, lightweight, 100% offline **Standard & Scientific Android Calculator** b
 
 ## Local Build Instructions
 
+Requires **JDK 21** (required for Robolectric SDK 36 unit tests).
+
 ```bash
 # Run unit tests
 ./gradlew :app:testDebugUnitTest
@@ -43,9 +45,11 @@ KEY_PASSWORD=your_key_password \
 ./gradlew :app:assembleRelease :app:bundleRelease
 ```
 
+> Note: `debug.keystore` is gitignored. On CI (or a fresh clone without `debug.keystore`), decode `debug.keystore.base64` into `debug.keystore` or generate one with `keytool` before running `assembleDebug` (`.github/workflows/android-build.yml` does this automatically).
+
 ## GitHub Actions (APK & AAB CI)
 
-This repository includes `.github/workflows/android-build.yml`, which automatically runs unit tests, builds APK & AAB artifacts, and uploads them for download.
+This repository includes `.github/workflows/android-build.yml`, which uses **JDK 21**, automatically provisions `debug.keystore`, accepts Android SDK licenses, runs unit tests, builds APK & AAB artifacts, and uploads them for download.
 
 ### Optional Release Signing Secrets
 To produce signed release APK & AAB files in GitHub Actions, add these **Repository Secrets**:
