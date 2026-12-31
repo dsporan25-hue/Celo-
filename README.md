@@ -47,14 +47,25 @@ KEY_PASSWORD=your_key_password \
 
 > Note: `debug.keystore` is gitignored. On CI (or a fresh clone without `debug.keystore`), decode `debug.keystore.base64` into `debug.keystore` or generate one with `keytool` before running `assembleDebug` (`.github/workflows/android-build.yml` does this automatically).
 
-## GitHub Actions (APK & AAB CI)
+## GitHub Actions (Release APK & AAB CI)
 
-This repository includes `.github/workflows/android-build.yml`, which uses **JDK 21**, automatically provisions `debug.keystore`, accepts Android SDK licenses, runs unit tests, builds APK & AAB artifacts, and uploads them for download.
+This repository includes two workflows:
 
-### Optional Release Signing Secrets
-To produce signed release APK & AAB files in GitHub Actions, add these **Repository Secrets**:
-- `KEYSTORE_BASE64`: Base64-encoded contents of your release `.jks` keystore (`keyAlias`: `upload`)
+1. **`.github/workflows/android-build.yml`** — Uses **JDK 21**, runs unit tests (`poran-calc-unit-test-report`), stops safely if signing secrets are missing (no debug fallback), builds & verifies signed Release APK/AAB (`apksigner` + `jarsigner` + `aapt` offline/metadata checks), and uploads:
+   - **`PORAN-CALC-LATEST-RELEASE-APK`** (`PORAN-CALC-v1.0.0-release.apk`)
+   - **`PORAN-CALC-LATEST-RELEASE-AAB`** (`PORAN-CALC-v1.0.0-release.aab`)
+2. **`.github/workflows/generate-release-keystore.yml`** — Manual workflow (`workflow_dispatch`) to securely generate a permanent RSA-2048 upload keystore (`alias: upload`), validate it, encrypt it via GitHub's repository public key, and store it directly in **`KEYSTORE_BASE64`** (never prints passwords or uploads raw `.jks` files).
+
+### Required Release Signing Secrets
+
+Add these **Repository Secrets** under **Settings → Secrets and variables → Actions**:
+- `KEYSTORE_BASE64`: Base64-encoded contents of your permanent `.jks` release keystore (`keyAlias`: `upload`)
 - `STORE_PASSWORD`: Keystore password
 - `KEY_PASSWORD`: Key password
 
-If those secrets are not configured, the workflow still builds and uploads the debug APK and debug AAB artifacts safely.
+If any of these secrets are missing, the release build stops safely instead of uploading a debug-signed APK.
+
+## Privacy Policy
+
+- Source file: `docs/privacy-policy.html`
+- Expected GitHub Pages URL (after enabling **Settings → Pages → `main` / `/docs`**): `https://dsporan25-hue.github.io/Celo-/privacy-policy.html`

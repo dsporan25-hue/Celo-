@@ -195,8 +195,17 @@ jobs:
             exit 1
           fi
 
-          # 4. Verify AAB integrity with jarsigner
-          jarsigner -verify "$DEST_AAB" > /dev/null
+          # 4. Verify AAB is genuinely signed and NOT debug-signed (jarsigner exits 0 on unsigned JARs!)
+          JARSIGNER_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}jarsigner"
+          AAB_SIGN_OUT=$("$JARSIGNER_BIN" -verify -verbose -certs "$DEST_AAB" 2>&1)
+          echo "$AAB_SIGN_OUT" | grep -q "jar verified." || {
+            echo "::error::AAB signature verification failed (archive is unsigned or invalid)!"
+            exit 1
+          }
+          if echo "$AAB_SIGN_OUT" | grep -qi "CN=Android Debug"; then
+            echo "::error::AAB appears to be signed with the Android Debug certificate! Aborting."
+            exit 1
+          fi
 
           # 5. Compute sizes and SHA-256 checksums (public metadata only)
           APK_BYTES=$(wc -c < "$DEST_APK")
